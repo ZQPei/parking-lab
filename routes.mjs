@@ -31,10 +31,11 @@ export function district(options){
       bay.target=empty&&(!options.target||options.target===n)
       bays.push(bay)
       if(empty)spaces.push(bay)
-      else cars.push({...bay,a:bay.a+(n%3===0?Math.PI:0),w:1.86,l:4.44,color:colors[(n*7+row)%colors.length]})
+      else cars.push({...bay,vip:!!options.vip?.includes(n),a:bay.a+(n%3===0?Math.PI:0),w:1.86,l:4.44,color:colors[(n*7+row)%colors.length]})
     }
   }
-  return {id:0,start,goal:spaces.find(b=>b.target),open:options.open,
+  const walker=options.crossing?{x:-15.5,y:5.7,from:5.7,to:13.3,a:Math.PI/2,l:.46,w:.54,speed:1.27}:null
+  return {id:0,start,walker,goal:spaces.find(b=>b.target),open:options.open,
     basement,bounds,blocks,bays,spaces,cars,cones:[],steps:[],route:[]}
 }
 export function directions(s,p,info){

@@ -30,7 +30,7 @@
   <section id="field" aria-label="停车训练场">
     <canvas id="lot">3D 停车练习场</canvas>
     <div class="hud">
-      <div class="stats glass"><span data-ic="clock" id="timer"><b>00:00</b></span><i></i><span data-ic="cone">碰撞 <b id="hits">0</b></span></div>
+      <div class="stats glass"><span data-ic="clock" id="timer"><b>00:00</b></span><i></i><span id="hitMeter" data-ic="cone"><em id="hitLabel">碰撞</em><b id="hits">0</b></span></div>
       <div class="actions">
         <button id="changeCar" class="glass" data-ic="chase" title="选择车型（G）" aria-haspopup="dialog"><span id="carLabel"></span>换车</button>
         <button id="boardBtn" class="glass" data-ic="podium" hidden title="本关排行榜"><span>排行榜</span></button>
@@ -69,7 +69,7 @@
       <button id="look" data-ic="rear" title="切换向后看（B）">向后看</button>
       <button id="rightMirror" title="右后视镜（E）">右镜</button>
     </div>
-    <div id="traffic" class="glass" data-ic="alert" hidden>后方来车 · 注意让行</div>
+    <div id="traffic" class="glass" data-ic="alert" hidden><span id="hazard">后方来车 · 注意让行</span></div>
     <div id="alignment" class="glass" hidden></div>
     <div id="toast" role="status"></div>
   </section>
@@ -133,7 +133,8 @@
   </dl>
   <p><b>驾驶座</b>　车内后视镜和中控屏实时显示车后画面，左右方向与后视镜一致。第三人称可用滚轮缩放。</p>
   <p><b>辅助线</b>　绿色虚线是参考路线，转向或开动后，黄色细线预测车尾或车头两角的轨迹。上方显示车身与车位的夹角，对齐后会显示横向偏差。</p>
-  <p><b>关卡挑战</b>　从首次前进或倒车计时，停稳后结束。碰撞即失败，禁用辅助线、撤回和分步停车。每种车型单独计时排名，记录保存在当前浏览器。</p>
+  <p><b>关卡挑战</b>　首次起步开始计时。受损次数超过本关上限，或碰到行人、紫色 VIP 豪车，立即失败。普通碰撞相对速度达到 2 km/h 时计一次受损，碰锥桶和轻触不扣次数。撞停后松开按键，换向驶离。</p>
+  <p><b>星级</b>　停车精度 40 分，安全驾驶 40 分，每次受损扣 15 分，最低 0 分。用时 20 分，目标时间内拿满，超时逐渐扣分，不会超时失败。90 分三星、65 分两星，完成至少一星。按车型保存最佳星级和最快 10 次用时。挑战禁用辅助线、撤回和分步停车。</p>
   <p><b>教学模式</b>　先前进，右镜中蓝桶到中央附近时停车。直退至橙桶到相同位置再转向。点击小窗画面可放大，标签可切换镜头。</p>
   <p><b>分步停车</b>　车辆会在起倒点、转向点和终点自动停下。松开行驶键，调整方向后再按下。关闭后可自行控制停车时机。</p>
   <small>本游戏采用简化的低速车辆模型，仅供理解转向与空间关系。</small>
@@ -142,8 +143,14 @@
 <dialog id="result">
   <button class="close icon" data-ic="close" aria-label="关闭"></button>
   <div class="medal" data-ic="trophy"></div>
+  <div id="earnedStars" class="stars" hidden></div>
   <h1 id="outcome">入库成功</h1>
   <div class="points"><strong id="score"></strong><span id="unit"> 分</span></div>
+  <div id="breakdown" hidden>
+    <div><b>安全驾驶</b><span id="safetyNote"></span><strong id="safetyPoints"></strong></div>
+    <div><b>停车精度</b><span id="aimNote"></span><strong id="aimPoints"></strong></div>
+    <div><b>完成用时</b><span id="timeNote"></span><strong id="timePoints"></strong></div>
+  </div>
   <p id="metrics"></p>
   <small id="reason"></small>
   <button id="seeRank" data-ic="podium" hidden>查看本关排行榜</button>
@@ -161,11 +168,12 @@
   <h1>关卡挑战</h1>
   <div class="raceModel"><button id="chooseFromLevels" data-ic="chase"><span id="levelVehicle"></span> · 换车</button><span>按车型独立排名</span></div>
   <div class="row profile"><label>车手名 <input id="nickname" maxlength="12" autocomplete="off" placeholder="本地车手"></label><span id="cleared"></span></div>
+  <div class="rules">受损次数超过上限才失败。碰到<b>行人</b>或<b>紫色 VIP 豪车</b>直接失败。<br>安全 40 分 · 停车 40 分 · 用时 20 分　<span>90 分三星，65 分两星</span></div>
   <h2>开放路线 <small>从入口或公路出发</small></h2>
   <div id="routeGrid"></div>
   <h2>定点挑战 <small>停进 08 号位</small></h2>
   <div id="levelGrid"></div>
-  <small>可任选关卡。点击关卡内的奖杯查看本机最快的 10 次成绩。</small>
+  <small>卡片显示最佳星级和满分用时，超时仍可通关。点击奖杯查看本机最快的 10 次成绩。</small>
 </dialog>
 <dialog id="ranking">
   <button class="close icon" data-ic="close" aria-label="关闭"></button>
@@ -186,7 +194,9 @@
 </dialog>
 <dialog id="garage" aria-labelledby="garageTitle">
   <button class="close icon" data-ic="close" aria-label="关闭"></button>
-  <h1 id="garageTitle">选择车型</h1>
+  <div class="garageTitle"><h1 id="garageTitle">选择车型</h1>
+    <button id="inspectCar" data-ic="focus" aria-pressed="false">3D 看车</button>
+  </div>
   <div id="categories" aria-label="筛选车型">
     <button data-filter="all" aria-pressed="true">全部</button>
     <button data-filter="car">轿车 / 两厢</button>
@@ -194,6 +204,14 @@
     <button data-filter="sport">跑车</button>
   </div>
   <div id="fleet"></div>
+  <div id="studio" hidden>
+    <canvas id="turntable" aria-label="拖动或按方向键旋转车辆，双击复位" tabindex="0"></canvas>
+    <div class="studioTools">
+      <button id="previousCar" aria-label="上一辆" data-ic="left"></button>
+      <span>拖动旋转 · 双击复位</span>
+      <button id="nextCar" aria-label="下一辆" data-ic="right"></button>
+    </div>
+  </div>
   <div class="garageFooter">
     <div aria-live="polite"><strong id="selectionName"></strong><p class="measurements"><span id="dimensions"></span><span id="axle"></span></p><small>参考公开尺寸制作的简化模型，换车后重新开始本局。</small></div>
     <button class="primary" id="driveCar">使用这辆车</button>

@@ -1,5 +1,6 @@
+import {parkedCar} from './bodywork.mjs'
 import * as T from './vendor/three.module.min.js'
-import {v,box,rod,mesh,cylinder,group,car,geom,material,canvasTexture,batch} from './model.mjs'
+import {v,box,rod,mesh,cylinder,group,geom,material,canvasTexture,batch} from './model.mjs'
 import {asphalt} from './paint.mjs'
 import {createDistrict} from './district.mjs'
 export function environment(world){
@@ -136,7 +137,7 @@ export function environment(world){
     mesh(fixed,geom('number',()=>new T.PlaneGeometry(1.27,.54)),numberMat,sx,1.91,15.51).rotation.y=Math.PI
     for(const o of s.cars){
       if(Math.abs(o.x)>14)continue
-      const obj=car(fixed,o.color).root
+      const obj=parkedCar(fixed,o)
       obj.position.set(o.x,0,o.y);obj.rotation.y=-o.a
     }
     if(s.id!==1)for(const o of s.bays){

@@ -8,6 +8,11 @@ export function lotPaint(c,s){
     c.fillStyle=i%2?'#ffffff0d':'#10172314'
     c.fillRect(-19+Math.random()*38,Math.random()*36,.03,.03)
   }
+  if(s.walker){
+    c.fillStyle='#ebece0'
+    for(let z=5.8;z<13.2;z+=.8)c.fillRect(s.walker.x-1.06,z,2.12,.4)
+    c.fillRect(s.walker.x-2.24,5.86,.18,7.28)
+  }
   for(const bay of s.bays){
     c.save()
     c.translate(bay.x,bay.y)
@@ -55,6 +60,11 @@ export function radar(canvas,s,p){
   for(const b of s.bays){
     const show=b.empty&&(s.basement?b.target:Math.hypot(b.x-car.x,b.y-car.y)<12)
     rect(b.x-1.13,b.y-2.3,2.26,4.6,show?'#60edc3':'#242932')
+  }
+  for(const o of s.cars)if(o.vip)rect(o.x-1.06,o.y-2.24,2.12,4.48,'#c482ff')
+  if(s.walker){
+    c.beginPath();c.arc(s.walker.x,s.walker.y,.85,0,Math.PI*2)
+    c.fillStyle='#ff7739';c.fill();c.strokeStyle='#fff';c.lineWidth=.24;c.stroke()
   }
   c.translate(car.x,car.y);c.rotate(car.a)
   c.beginPath();c.moveTo(2.25,0);c.lineTo(-1.7,1.65);c.lineTo(-1,0);c.lineTo(-1.7,-1.65);c.closePath()

@@ -136,7 +136,7 @@ for(const cfg of LEVELS.filter(o=>o.open)){
     }
   })
   for(const b of s.spaces.filter(b=>b.target)){
-    test(cfg.name+' 从入口连续行驶至 '+b.label+' 无碰撞通关',()=>{
+    test(cfg.name+' 从入口礼让行人再驶至 '+b.label+' 无碰撞通关',()=>{
       const g=fresh(s),quarterTurn=R*Math.PI/2
       function travel(d,t=0){
         const sign=Math.sign(d),dest=g.travel+d
@@ -152,6 +152,11 @@ for(const cfg of LEVELS.filter(o=>o.open)){
       if(s.basement){
         travel(25-9.5-R);travel(quarterTurn,1)
         assert.ok(g.p.x<-46&&Math.abs(g.p.y-9.5)<.001)
+      }
+      if(s.walker){
+        travel(-23-g.p.x)
+        for(let i=0;i<620;i++)assert.equal(advance(s,g,.01,0,false,false),undefined)
+        assert.equal(s.walker.y,s.walker.to)
       }
       if(b.y>18){
         travel(14.5-R-g.p.x);travel(quarterTurn,1)

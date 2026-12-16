@@ -35,6 +35,7 @@ function local(x,y,a,action){
   ctx.save();ctx.translate(x,y);ctx.rotate(a);action();ctx.restore()
 }
 const paints={
+  vip:['#3e1664','#7125b4','#a154e8','#c286ff','#efddff'],
   gold:['#865000','#ee9901','#ffcb16','#ffe269','#fff5ad'],
   silver:['#424d59','#8e9aa7','#cbd1d5','#e4e8e7','#ffffff'],
   blue:['#132a40','#22496d','#336592','#5385ad','#95bdd8'],
@@ -47,7 +48,7 @@ function drawCar(q,t=0,braking=false,reverse=false){
   const [dark,low,mid,high,light]=v&&v.id!=='stock'?[.52,.84,1,1.22,1.54].map(m=>{
     const rgb=[16,8,0].map(n=>Math.min(255,Math.round(((v.color>>n)&255)*m)))
     return 'rgb('+rgb.join(',')+')'
-  }):paints[q.color||'gold']
+  }):paints[q.vip?'vip':q.color||'gold']
   const glass=grad(-40,-85,10,85,'#080e14','#263744','#101924','#304452','#0b111a')
   const paint=grad(0,-92,0,92,low,light,high,mid,mid,mid,high,low,dark)
   const shell='M-215 -66Q-209 -88 -179 -90Q-157 -95 -116 -91L136 -91Q183 -92 208 -75Q225 -61 222 0Q225 61 208 75Q183 92 136 91L-116 91Q-157 95 -179 90Q-209 88 -215 66Q-229 0 -215 -66Z'
@@ -110,6 +111,10 @@ function drawCar(q,t=0,braking=false,reverse=false){
     if(v?.id==='model3'||v?.id==='m4')box(-100,-63,170,126,glass,19)
     if(v?.id==='m4')box(-207,-81,19,162,'#182333',4)
     if(v?.id==='p911')for(let i=-5;i<=5;i++)box(-193,i*8,26,4,'#26303b',2)
+    if(q.vip){
+      box(-58,-21,109,42,'#ffda57',5)
+      ctx.font='bold 34px Arial';ctx.fillStyle='#241432';ctx.textAlign='center';ctx.fillText('V I P',-4,12)
+    }
     if(v?.id==='mx5'){
       box(-124,-70,176,140,'#171c23',13)
       for(const f of [-1,1]){
@@ -344,7 +349,23 @@ export function renderer(canvas){
     ctx.setTransform(unit,0,0,unit,cx,cy)
     if(g.guide&&!g.done){target(s);guides(s,g)}
     if(s.traffic)drawCar(s.traffic)
+    if(s.walker)local(s.walker.x,s.walker.y,0,()=>{
+      glow(.06,.12,.62,'#000a')
+      box(-.372,-.159,.744,.348,'#ff7326',.13)
+      box(-.26,-.069,.52,.084,'#fff4b6')
+      dot(0,.012,.176,'#202c3c')
+      box(-.146,.089,.292,.093,'#37465e',.05)
+    })
     drawCar({...at(g.p,s.vehicle.center),vehicle:s.vehicle,scale:s.carWidth/1.86},g.t,g.brake,g.gear===-1)
+    if(g.damage?.length){
+      const p=at(g.p,s.vehicle.center)
+      local(p.x,p.y,p.a,()=>{for(const mark of g.damage){
+        const {x,y}=mark
+        local(x*.92,y*.93,Math.abs(y)>.8?0:pi/2,()=>{
+          for(const dy of [-.041,.012,.054])line([[-.165,dy],[.165,dy-.041]],'#473328',.035)
+        })
+      }})
+    }
     if(g.hit>0){
       ctx.resetTransform()
       ctx.strokeStyle='rgba(255,85,51,'+g.hit+')';ctx.lineWidth=12;ctx.strokeRect(0,0,canvas.width,canvas.height)

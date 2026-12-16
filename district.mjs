@@ -1,5 +1,6 @@
+import {parkedCar} from './bodywork.mjs'
 import * as T from './vendor/three.module.min.js'
-import {box,cylinder,group,car,batch,mesh,geom,material,canvasTexture,rod} from './model.mjs'
+import {box,cylinder,group,batch,mesh,geom,material,canvasTexture,rod} from './model.mjs'
 import {heightAt,entryY,rampStart,rampEnd} from './routes.mjs'
 import {lotPaint} from './floor.mjs'
 
@@ -113,7 +114,7 @@ export function createDistrict(world){
     const deck=mesh(base,geom('garage',()=>new T.PlaneGeometry(38,36)),mat,0,0,18)
     deck.rotation.x=-Math.PI/2;deck.castShadow=false
     for(const o of s.cars){
-      const obj=car(base,o.color).root
+      const obj=parkedCar(base,o)
       obj.position.set(o.x,0,o.y);obj.rotation.y=-o.a
     }
     const wall=(x,z,w,d)=>{

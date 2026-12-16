@@ -510,3 +510,72 @@ button.hint:not(.active){outline:2px solid #ffda4bc4;outline-offset:3px}
   .utilities{gap:0}
   .utilities .icon,.utilities #help,#hubBack{width:31px;min-width:31px}
 }
+
+/* Orbit view uses the same vehicle meshes as the driving scene. */
+.garageTitle{display:flex;align-items:center;gap:16px}
+#inspectCar{background:#ffda4717;color:#ffdf71;padding:5px 11px;border-radius:8px;font-size:13px}
+#inspectCar svg{width:17px;height:17px}
+#studio{display:flex;flex-direction:column;min-height:0;margin-top:12px}
+#turntable{display:block;width:100%;height:min(53dvh,480px);min-height:0;touch-action:none;cursor:grab;border-radius:16px;background:radial-gradient(ellipse at 45% 46%,#ffffff1c,transparent 60%),linear-gradient(#232b37,#8795a5 60%,#a4b1bd 70%,#677481)}
+#turntable:active{cursor:grabbing}
+#turntable:focus-visible{outline:2px solid #ffe089;outline-offset:-2px}
+.studioTools{display:flex;justify-content:center;align-items:center;gap:22px;color:#bac6d2;font-size:13px;margin:10px 0 0}
+.studioTools button{padding:7px 20px;background:#30363f;color:white;border-radius:8px}
+.studioTools button:hover,#inspectCar:hover{color:#ffdf71;background:#ffda4728}
+@media(max-width:730px){
+  #turntable{height:min(44dvh,84vw)}
+  .studioTools{gap:12px;font-size:12px}
+}
+@media(max-height:520px){
+  #studio,.studioTools{margin-top:5px}
+  .studioTools button{padding:3px 18px}
+}
+
+/* Challenge damage allowance, personal best and completion report. */
+#hitLabel{font-style:normal}
+#hitMeter.last,#hitMeter.last b{color:#ff947e}
+#field:has(#toast:not(:empty)) #traffic{visibility:hidden}
+#levels .rules{background:#ffffff06;padding:9px 12px;font-size:12px;line-height:1.75;color:#c8cdd3;border-radius:10px}
+#levels .rules b{color:#ffbc87;margin:0 3px}
+#levels .rules b+b{color:#d3aeff}
+#cleared{font-variant-numeric:tabular-nums;color:#ffe589}
+.stars{display:inline-block;width:max-content;font:normal 15px/1.15 Arial,sans-serif;letter-spacing:1px;background:linear-gradient(90deg,#ffdb54 var(--filled),#69717c var(--filled));color:transparent;background-clip:text;-webkit-background-clip:text;white-space:nowrap}
+.level .stars{margin:0 auto 0 9px}
+.level .limits{font-size:12px;font-weight:500;color:#d9dde5;font-variant-numeric:tabular-nums}
+.level .hazardTag{display:inline-block;color:#e0bbff;font:600 10px/1.6 Arial,sans-serif;margin-left:7px;background:#b46dff20;padding:0 6px;border-radius:5px;vertical-align:middle}
+#rankList .stars{font-size:12px;vertical-align:baseline;margin-right:6px}
+#result.racing{width:min(93vw,424px);max-height:93dvh;overflow:auto}
+#result.racing:not(.failed) .points{margin:6px auto 14px}
+#result.racing .points span{color:#b7bec8;font-size:13px}
+#earnedStars{font-size:48px;letter-spacing:6px;padding-left:6px;margin-bottom:10px;filter:drop-shadow(0 2px 6px #ffcc3025)}
+#breakdown{display:grid;gap:9px;padding:14px 15px;border-radius:13px;background:#13161b80;font-size:13px;font-variant-numeric:tabular-nums}
+#breakdown>div{display:grid;grid-template-columns:4.4em 1fr 4em;gap:5px;text-align:left;align-items:baseline}
+#breakdown span{color:#abb4c0;font-size:12px}
+#breakdown strong{color:#ffe588;text-align:right}
+#result.racing #metrics{font-size:13px;margin-top:12px}
+#result.racing #reason{margin:7px 0 12px;color:#a7e8cb}
+#result.failed #reason{color:#d6dce4}
+@media(max-width:610px){
+  #levels .rules{font-size:11px;padding:7px 8px}
+  #levels .profile{font-size:12px}
+  .profile input{width:92px;margin-left:2px}
+  #levels .level strong{margin-top:1px;font-size:12px;text-align:left}
+  .level .limits{font-size:10px;white-space:nowrap}
+  .level .stars{font-size:11px;letter-spacing:0;margin-left:4px}
+  .level .hazardTag{font-size:9px;margin-left:2px;padding:0 2px}
+  #rankList .stars{display:block;font-size:10px;margin:0}
+  #breakdown{font-size:12px;padding:10px}
+  #breakdown span{font-size:11px}
+}
+@media(max-width:380px){
+  #levels{padding-inline:9px}
+  #levels .level .hazardTag{display:block;width:max-content;margin:1px 0}
+  #levels .level .limits{font-size:9px}
+  #breakdown>div{grid-template-columns:4em 1fr 3.5em}
+}
+@container(max-width:540px){
+  #traffic{top:48px;font-size:11px;padding:6px 8px}
+  #mapPanel:not([hidden])~#traffic{left:calc(var(--pad) + 107px);transform:none}
+  #mapPanel:not([hidden])~#toast{top:auto;bottom:44px;white-space:normal;width:max-content;max-width:90%}
+  [data-mode="challenge"] .stats svg{display:none}
+}

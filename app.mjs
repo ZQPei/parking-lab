@@ -4,10 +4,11 @@ import {directions} from './routes.mjs'
 import {scene,clamp,MAX,DEG,check,wrap} from './physics.mjs'
 import {renderer as flatRenderer} from './paint.mjs'
 import {renderer} from './render3d.mjs'
-import {LEVELS,TYPES,Records,clock} from './challenges.mjs'
+import {LEVELS,TYPES,Records,clock,grade} from './challenges.mjs'
 import {fresh,advance,lesson,lessonOptions,aligned,keyTurn} from './practice.mjs'
 import {illustrate} from './lesson-diagrams.mjs'
 import {icon} from './icons.mjs'
+import {showroom} from './showroom.mjs'
 const $=id=>document.getElementById(id), tabs=[...document.querySelectorAll('nav button')]
 $('hubBack').hidden=!/\/parking-lab\/(?:index\.html)?$/.test(location.pathname)
 const canvas=$('lot'),hasGL=!!canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'})
@@ -135,6 +136,8 @@ function reset(rebuild=false){
   $('changeCar').title=vehicle.name+' · 选择车型（G）'
   document.body.dataset.mode=mode
   updateSwitches()
+  set('hitLabel',racing()?'受损':'碰撞')
+  $('hitMeter').title=racing()?'允许受损 '+s.maxHits+' 次，超过上限才失败':'碰撞次数'
   if(racing())showBest()
   dirty=true
 }
@@ -316,8 +319,40 @@ $('full').onclick=async()=>{
 document.addEventListener('fullscreenchange',()=>icon($('full'),document.fullscreenElement?'shrink':'expand'))
 
 const cards=new Map()
+let studio
+$('inspectCar').hidden=!hasGL
+function inspectCar(enabled){
+  if(enabled){
+    studio??=showroom($('turntable'),board.exhibit)
+    if(!studio){
+      $('inspectCar').hidden=true
+      return
+    }
+  }
+  $('studio').hidden=!enabled
+  $('fleet').hidden=$('categories').hidden=enabled
+  $('inspectCar').setAttribute('aria-pressed',enabled)
+  set('inspectCar',enabled?'车型列表':'3D 看车')
+  icon($('inspectCar'),enabled?'grid':'focus')
+  if(enabled){
+    studio.reset()
+    studio.show(candidate)
+    $('turntable').focus({preventScroll:true})
+  }else cards.get(candidate).scrollIntoView({block:'nearest'})
+}
+$('inspectCar').onclick=()=>inspectCar($('studio').hidden)
+$('garage').addEventListener('cancel',e=>{
+  if(!$('studio').hidden){e.preventDefault();inspectCar(false)}
+})
+for(const [id,delta] of [['previousCar',-1],['nextCar',1]]){
+  $(id).onclick=()=>{
+    const visible=vehicles.filter(v=>!cards.get(v).hidden)
+    preview(visible[(visible.indexOf(candidate)+visible.length+delta)%visible.length])
+  }
+}
 function preview(v){
   candidate=v
+  if(!$('studio').hidden)studio.show(v)
   for(const [model,card] of cards)card.setAttribute('aria-pressed',v===model)
   set('selectionName',v.name+' · '+v.kind)
   const size=[v.length,v.width,v.height].map(mm).join(' × ')
@@ -350,9 +385,10 @@ function openGarage(){
     }
   }
   for(const [model,card] of cards)card.classList.toggle('current',model===vehicle)
+  $('studio').hidden=true
   filterCars('all');preview(vehicle)
   $('garage').showModal()
-  cards.get(vehicle).scrollIntoView({block:'nearest'})
+  inspectCar(false)
 }
 for(const btn of document.querySelectorAll('#categories button'))btn.onclick=()=>filterCars(btn.dataset.filter)
 $('changeCar').onclick=$('chooseFromLevels').onclick=openGarage
@@ -379,6 +415,12 @@ function challenge(i){
   return {...cfg,...variation[i]}
 }
 const number=i=>String(i+1).padStart(2,'0')
+function showStars(element,n){
+  element.className='stars'
+  element.style.setProperty('--filled',n*100/3+'%')
+  element.setAttribute('aria-label',n+' 颗星')
+  element.textContent='★★★'
+}
 function showBest(){
   const first=records.list(level,vehicle)[0]
   set('best',first?clock(first.ms):'暂无纪录');icon($('best'),'trophy')
@@ -389,11 +431,13 @@ function openLevels(){
   set('levelVehicle',vehicle.name)
   const grid=$('levelGrid')
   grid.replaceChildren();$('routeGrid').replaceChildren()
-  let count=0
+  let count=0,totalStars=0
   LEVELS.forEach((_,i)=>{
     const o=challenge(i)
     const best=records.list(i,vehicle)[0]
     if(best)count++
+    const highest=records.bestGrade(i,vehicle)
+    totalStars+=highest?.stars??0
     const item=document.createElement('article')
     item.className='level'+(racing()&&level===i?' current':'')
     const choose=document.createElement('button')
@@ -407,7 +451,20 @@ function openLevels(){
     const dimensions=document.createElement('span')
     dimensions.textContent=o.open?o.destination:(o.id===1?'长 '+o.length.toFixed(2):'宽 '+o.width.toFixed(2))+' m'
     subtitle.append(dimensions)
-    choose.append(info,title,subtitle)
+    const stars=document.createElement('i')
+    showStars(stars,highest?.stars??0)
+    if(highest)stars.title='最佳 '+highest.score+' 分'
+    info.insertBefore(stars,info.lastChild)
+    const limits=document.createElement('div')
+    limits.className='limits'
+    limits.textContent='可受损 '+o.maxHits+' 次 · '+o.par+' 秒'
+    choose.append(info,title,subtitle,limits)
+    if(o.vip){
+      const tag=document.createElement('i')
+      tag.className='hazardTag'
+      tag.textContent=o.crossing?'行人 · VIP':'VIP'
+      title.append(tag)
+    }
     choose.onclick=()=>enter(i)
     const rank=document.createElement('button')
     rank.className='record'
@@ -419,7 +476,7 @@ function openLevels(){
     const section=o.open?$('routeGrid'):grid
     section.append(item)
   })
-  set('cleared','已完成 '+count+' / '+LEVELS.length)
+  set('cleared','已过 '+count+'/'+LEVELS.length+'　★ '+totalStars+'/'+LEVELS.length*3)
   if(!$('levels').open)$('levels').showModal()
   $('levels').scrollTop=0
 }
@@ -446,11 +503,18 @@ function openRanking(i){
     const when=date.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'})+' '+date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
     for(const value of [number(index),row.name,when,clock(row.ms)]){
       const cell=document.createElement('span')
-      cell.textContent=value;line.append(cell)
+      cell.textContent=value
+      if(line.childElementCount===1&&row.grade){
+        const stars=document.createElement('i')
+        showStars(stars,row.grade.stars)
+        stars.title=row.grade.score+' 分 · 受损 '+row.grade.hits+' 次'
+        cell.prepend(stars)
+      }
+      line.append(cell)
     }
     list.append(line)
   })
-  if(!rows.length)list.innerHTML='<p>还没有成绩。零碰撞停稳，拿下本关首个纪录。</p>'
+  if(!rows.length)list.innerHTML='<p>还没有成绩。完成挑战，拿下本关首个纪录。</p>'
   set('scope',records.temporary?'浏览器存储不可用，成绩只保留到本页关闭。':vehicle.name+' · 本机最快 10 次成绩')
   set('playRank',racing()&&i===level?'重新挑战':'挑战本关')
   if(!$('ranking').open)$('ranking').showModal()
@@ -459,6 +523,18 @@ $('prevRank').onclick=()=>openRanking(ranking-1)
 $('nextRank').onclick=()=>openRanking(ranking+1)
 $('playRank').onclick=()=>enter(ranking)
 
+function showGrade(info,cfg,marks){
+  showStars($('earnedStars'),marks.stars)
+  set('score',marks.score)
+  set('unit',' / 100 分')
+  set('safetyNote','受损 '+g.hits+' 次 · 上限 '+s.maxHits+' 次')
+  set('safetyPoints',marks.safety+' / 40')
+  set('aimNote','偏角 '+info.angle.toFixed(1)+'°')
+  set('aimPoints',marks.precision+' / 40')
+  set('timeNote',clock(g.time)+' · 目标 '+cfg.par+' 秒')
+  set('timePoints',marks.speed+' / 20')
+  set('metrics',(s.open?info.bay.label+' · ':'')+'横向偏差 '+Math.round(info.lateral*100)+' cm · 纵向偏差 '+Math.round(info.long*100)+' cm')
+}
 function finish(info,hit){
   g.done=true;g.failed=!!hit;stop()
   if(demo){demo.end=true;demo.wait=1.75;say('演示完成 · 车辆已停稳');return}
@@ -467,18 +543,25 @@ function finish(info,hit){
   $('result').classList.toggle('failed',!!hit)
   icon(document.querySelector('.medal'),hit?'alert':'trophy')
   $('seeRank').hidden=!racing()
+  $('earnedStars').hidden=$('breakdown').hidden=!racing()||!!hit
+  document.querySelector('.medal').hidden=racing()&&!hit
   set('again',racing()?'重新挑战':'再练一次')
   set('next',racing()?(hit||level===LEVELS.length-1?'选择关卡':'下一关'):'下一项')
   set('outcome',hit?'挑战失败':racing()?'第 '+number(level)+' 关通过':'入库成功')
-  if(!hit)set('metrics',(s.open?info.bay.label+'　':'')+'横向偏差 '+Math.round(info.lateral*100)+' cm　角度 '+info.angle.toFixed(1)+'°　碰撞 '+g.hits+' 次')
+  if(!racing())set('metrics','横向偏差 '+Math.round(info.lateral*100)+' cm　角度 '+info.angle.toFixed(1)+'°　碰撞 '+g.hits+' 次')
   if(racing()){
     g.time=Math.max(10,Math.round((performance.now()-startedAt)/10)*10)
-    set('score',clock(g.time));set('unit','')
     if(hit){
-      set('metrics','碰到'+hit+'，本次用时不计入排名。')
-      set('reason',hit==='来车'?'先停在原车道，等红车完全通过再倒车。':'试试慢行，给车身留出更多调整空间。')
+      set('score',clock(g.time));set('unit','')
+      const special=hit==='行人'||hit==='豪车'
+      set('metrics',special?'碰到'+(hit==='豪车'?'紫色 VIP 豪车':'行人')+'，直接挑战失败。':'碰到'+hit+'，受损 '+g.hits+' 次，超过本关 '+s.maxHits+' 次上限。')
+      const tips={行人:'在斑马线前刹停，等行人通过再起步。',豪车:'留意紫色车身和金色 VIP 车牌，提前调整。',来车:'先停在原车道，等红车完全通过再倒车。'}
+      set('reason',(tips[hit]??'试试慢行，给车身留出调整空间。')+'本次未计入排名。')
     }else{
-      const row=records.add(level,g.time,driver,vehicle)
+      const cfg=challenge(level)
+      const marks=grade(cfg,s,info,g.hits,g.time)
+      showGrade(info,cfg,marks)
+      const row=records.add(level,g.time,driver,vehicle,marks)
       lastEntry=row.record
       const position=row.rank<=10?'本关第 '+row.rank+' 名':'未进入本关前 10'
       const best=row.rank===1?(row.oldBest?'刷新纪录':'首个纪录'):'最佳 '+clock(row.best)
@@ -541,13 +624,20 @@ function tick(dt){
   }
   if(!g.started&&!drive)return
   if(!g.started&&racing())startedAt=performance.now()
-  const moving=g.v||drive||s.traffic&&s.traffic.x<10.5
+  const moving=g.v||drive||s.traffic&&s.traffic.x<10.5&&!s.traffic.stopped||
+    s.walker&&g.p.x>=-30&&s.walker.y<s.walker.to
   const event=advance(s,g,dt,drive,guided(),!teaching()&&slow)
   if(moving||event)dirty=true
   if(event?.hit){
-    g.hit=1;g.hits++;g.v=0;g.lock=g.gear;beep(142,.38)
-    if(racing())finish(null,event.hit)
-    else if(demo)endDemo('已返回练习')
+    g.hit=1
+    beep(142,event.damaged===false?.09:.32)
+    if(event.failed)finish(null,event.hit)
+    else if(racing()){
+      const left=s.maxHits-g.hits
+      if(event.repeated)say('仍在接触 · 换向驶离',1350)
+      else if(!event.damaged)say('轻碰'+event.hit+' · 未受损',1500)
+      else say(event.panel+(event.other?'和'+event.hit:'')+'受损 · '+(left?'还可受损 '+left+' 次':'再受损将失败'),2400)
+    }else if(demo)endDemo('已返回练习')
     else say('碰到'+event.hit+'，可以撤回再试')
   }else if(event?.approached){
     beep()
@@ -565,7 +655,7 @@ function instruction(){
     const cfg=challenge(level)
     if(s.open)return [0,number(level)+'  '+cfg.name+' · '+cfg.destination,directions(s,g.p,check(g.p,s))]
     const size='车宽 '+s.carWidth.toFixed(2)+' m · '+(s.id===1?'位长 '+s.goal.l.toFixed(2):'位宽 '+s.goal.w.toFixed(2))+' m'
-    return [0,number(level)+'  '+cfg.name+' · '+TYPES[s.id],size+'\n'+cfg.brief]
+    return [0,number(level)+'  '+cfg.name+' · '+TYPES[s.id],size+(cfg.vip?' · 避开紫色 VIP 豪车':'')+'\n'+cfg.brief]
   }
   return [0,'自由练习 · 08 号车位','车长 '+s.vehicle.length.toFixed(2)+' m · 车宽 '+s.carWidth.toFixed(2)+' m · 位宽 '+s.goal.w.toFixed(2)+' m']
 }
@@ -587,14 +677,19 @@ function draw(){
   $('leftMirror').classList.toggle('on',mirrorSide===-1)
   $('rightMirror').classList.toggle('on',mirrorSide===1)
   $('look').lastChild.textContent=Math.cos(yawView)>0?'向后看':'向前看'
-  set('hits',g.hits);set('speed',Math.abs(g.v*3.6).toFixed(1))
+  set('hits',racing()?g.hits+'/'+s.maxHits:g.hits)
+  $('hitMeter').classList.toggle('last',racing()&&g.hits>=s.maxHits)
+  set('speed',Math.abs(g.v*3.6).toFixed(1))
   set('gear',g.gear===1?'D':'R');set('gearName',g.gear===1?'前进挡':'倒挡')
   const angle=Math.round(g.t*MAX*DEG)
   $('degrees').classList.toggle('zero',!g.t)
   set('degrees',!g.t?'已回正 0°':'前轮 '+(angle<0?'左 ':angle>0?'右 ':'')+Math.abs(angle)+'°')
   $('wheel').querySelector('img').style.transform='rotate('+g.t*180+'deg)'
   const info=check(g.p,s)
-  $('traffic').hidden=!(s.traffic&&g.started&&s.traffic.x<s.start.x+3.7&&!g.done)
+  const person=s.walker&&g.p.x>=-30&&g.p.x<s.walker.x+2&&s.walker.y<s.walker.to
+  const car=s.traffic&&g.started&&s.traffic.x<s.start.x+3.7
+  $('traffic').hidden=g.done||!(person||car)
+  if(person||car)set('hazard',person?'前方行人 · 停车让行':s.traffic.stopped?'来车已停 · 请移开车辆':'后方来车 · 注意让行')
   $('alignment').hidden=!(g.started&&guide&&!g.done)
   const straight=info.angle<=6&&info.lateral<1.2
   $('alignment').classList.toggle('aligned',straight)
@@ -636,7 +731,16 @@ new ResizeObserver(()=>{
   clearTimeout(resizeTimer)
   resizeTimer=setTimeout(()=>{board.setup(s);dirty=true},100)
 }).observe($('field'))
-reset(true)
+const params=new URLSearchParams(location.search)
+const garage=params.get('garage'),requestedLevel=Number(params.get('challenge'))
+if(!garage&&Number.isInteger(requestedLevel)&&requestedLevel>0&&requestedLevel<=LEVELS.length)enter(requestedLevel-1)
+else reset(true)
 if(!hasGL)say('浏览器未启用 WebGL 2，已切换至二维俯视',8000)
 requestAnimationFrame(frame)
-if(new URLSearchParams(location.search).get('garage')==='1')openGarage()
+if(garage==='1'||vehicles.some(v=>v.id===garage)){
+  openGarage()
+  if(garage!=='1'){
+    preview(vehicleById(garage))
+    if(hasGL)inspectCar(true)
+  }
+}

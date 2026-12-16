@@ -14,7 +14,7 @@ export function move(p,d,t,vehicle=stock){
   return {x:p.x+(Math.sin(a)-Math.sin(p.a))/k,y:p.y+(Math.cos(p.a)-Math.cos(a))/k,a}
 }
 export function corners(p,l,w){return [[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>at(p,i*l/2,j*w/2))}
-function overlaps(a,b){
+export function overlaps(a,b){
   for (const p of [a,b]){
     const dx=b.x-a.x,dy=b.y-a.y, c=Math.cos(p.a),s=Math.sin(p.a)
     const q=p===a?b:a,u=Math.abs(Math.cos(q.a-p.a)),v=Math.abs(Math.sin(q.a-p.a))
@@ -26,7 +26,8 @@ export function scene(id,options={}){
   const vehicle=options.vehicle??stock
   const {radius:R,center:C}=vehicle
   const carWidth=vehicle===stock?(options.carWidth??vehicle.width):vehicle.width
-  if(options.open)return {...district(options),vehicle,carWidth}
+  const maxHits=options.maxHits
+  if(options.open)return {...district(options),vehicle,carWidth,maxHits}
   const side=id===1, slope=id===2
   const goal=side?{x:-1.65,y:12.92,a:0,l:7.2,w:3.15}:
     {x:-1.52,y:slope?11.75:12.05,a:slope?-Math.PI/3:-Math.PI/2,l:5.66,w:3.04}
@@ -63,7 +64,7 @@ export function scene(id,options={}){
       const lateral=i%2*.055-(side?.36:i>0?.39:-.32)*skew
       const parked=at(bay,along,lateral)
       if(Math.abs(parked.x)>(side?10.55:slope?11:11.9))continue
-      cars.push({...parked,a:parked.a+(i===1&&!side?Math.PI:0)-skew*(i>0?6:-4)/DEG,l:4.44,w:1.86,color})
+      cars.push({...parked,vip:!!options.vip?.includes(i),a:parked.a+(i===1&&!side?Math.PI:0)-skew*(i>0?6:-4)/DEG,l:4.44,w:1.86,color})
     }
   }
   for(const x of [-8.35,-6.85,6.85,8.35])cones.push({x,y:2.97,a:0,l:.41,w:.41})
@@ -71,19 +72,36 @@ export function scene(id,options={}){
   const entry=options.approach?at(start,-options.approach):null
   if(entry)cones.push({x:start.x,y:start.y+1.8,a:0,l:.44,w:.44,blue:true})
   const traffic=options.traffic?{x:-10.5,y:8.16,a:0,l:4.44,w:1.86,color:'red',speed:options.traffic}:null
-  return {id,vehicle,turnDegrees:Math.round(theta*DEG),entry,start,end,goal,steps,total,route,cars,bays,cones,lead,carWidth,traffic,limit:12.88}
+  return {id,vehicle,maxHits,turnDegrees:Math.round(theta*DEG),entry,start,end,goal,steps,total,route,cars,bays,cones,lead,carWidth,traffic,limit:12.88}
 }
-export function collision(p,s){
-  const body={...at(p,s.vehicle.center),l:s.vehicle.length,w:s.carWidth}
-  if(s.open){
-    const b=s.bounds
-    if(corners(body,body.l,body.w).some(v=>v.x<b.left||v.x>b.right||v.y<b.top||v.y>b.bottom))return s.basement?'围墙':'路沿'
-    const obstacle=s.blocks.find(o=>overlaps(body,o))
-    if(obstacle)return obstacle.name
-  }else if(corners(body,body.l,body.w).some(v=>v.y<1.77||v.y>14.91||Math.abs(v.x)>s.limit))return '场地边界'
-  if(s.traffic&&overlaps(body,s.traffic))return '来车'
-  if(s.cars.some(o=>overlaps(body,o)))return '邻车'
-  if(s.cones.some(o=>overlaps(body,o)))return '锥桶'
+export function bodyAt(p,s,pad=0){
+  return {...at(p,s.vehicle.center),l:s.vehicle.length+pad*2,w:s.carWidth+pad*2}
+}
+function boundary(body,s){
+  const {left,right,top,bottom}=s.bounds??{left:-s.limit,right:s.limit,top:1.77,bottom:14.91}
+  return corners(body,body.l,body.w).some(v=>v.x<left||v.x>right||v.y<top||v.y>bottom)
+}
+// Retain the actual object so a continuous scrape counts as one incident.
+export function contact(p,s){
+  const body=bodyAt(p,s)
+  if(s.walker&&overlaps(body,s.walker))return {name:'行人',object:s.walker,fatal:true}
+  let neighbor
+  for(const o of s.cars)if(overlaps(body,o)){
+    if(o.vip)return {name:'豪车',object:o,fatal:true}
+    neighbor=o
+  }
+  if(s.traffic&&overlaps(body,s.traffic))return {name:'来车',object:s.traffic}
+  if(boundary(body,s))return {name:s.open?s.basement?'围墙':'路沿':'场地边界',object:null}
+  const wall=s.blocks?.find(o=>overlaps(body,o))
+  if(wall)return {name:wall.name,object:wall}
+  if(neighbor)return {name:'邻车',object:neighbor}
+  const cone=s.cones.find(o=>overlaps(body,o))
+  if(cone)return {name:'锥桶',object:cone,soft:true}
+}
+export function collision(p,s){return contact(p,s)?.name}
+export function nearContact(p,s,object){
+  const body=bodyAt(p,s,.10)
+  return object?overlaps(body,object):boundary(body,s)
 }
 export function check(p,s){
   const q=at(p,s.vehicle.center)

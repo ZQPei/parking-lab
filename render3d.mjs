@@ -1,8 +1,9 @@
-import {playerModel} from './bodywork.mjs'
+import {playerModel,car} from './bodywork.mjs'
+import {pedestrian,paintDamage} from './street-users.mjs'
 import {heightAt} from './routes.mjs'
 import * as T from './vendor/three.module.min.js'
 import {at,MAX,clamp,wrap} from './physics.mjs'
-import {car,mesh,canvasTexture} from './model.mjs'
+import {mesh,canvasTexture} from './model.mjs'
 import {environment} from './environment.mjs'
 import {cockpit} from './cockpit.mjs'
 import {trajectory} from './paint.mjs'
@@ -14,6 +15,7 @@ export function renderer(canvas){
   gl.shadowMap.autoUpdate=false
   const world=new T.Scene(),build=environment(world)
   const fleet=new Map(),cab=cockpit(world),passing=car(world,'red')
+  const person=pedestrian(world),damage=paintDamage()
   let hero
   const overhead=new T.OrthographicCamera(-10,10,9,-9,.1,105)
   overhead.up.set(0,0,-1)
@@ -35,11 +37,19 @@ export function renderer(canvas){
     gl.setViewport(0,0,canvas.clientWidth,h)
   }
   let current,ratio,h,previousGuide,previousPose
+  function modelFor(vehicle){
+    if(!fleet.has(vehicle)){
+      const model=playerModel(world,vehicle)
+      model.exhibit=model.root.clone()
+      model.root.visible=false
+      fleet.set(vehicle,model)
+    }
+    return fleet.get(vehicle)
+  }
   function setup(s){
     if(current?.vehicle!==s.vehicle){
       if(hero)hero.root.visible=false
-      if(!fleet.has(s.vehicle))fleet.set(s.vehicle,playerModel(world,s.vehicle))
-      hero=fleet.get(s.vehicle)
+      hero=modelFor(s.vehicle)
     }
     if(current!==s){build.setup(s);current=s;previousPose=previousGuide=null}
     const w=canvas.clientWidth
@@ -66,6 +76,8 @@ export function renderer(canvas){
     const backY=heightAt(s,g.p.x),frontY=heightAt(s,front.x)
     const groundY=backY+(frontY-backY)*v.center/v.wheelbase,tilt=Math.atan2(frontY-backY,v.wheelbase)
     hero.root.position.set(p.x,groundY,p.y);hero.root.rotation.set(0,-p.a,tilt,'YXZ')
+    person(s.walker,s.walker?heightAt(s,s.walker.x):0)
+    damage(hero,g.damage,v)
     build.roof.visible=fp&&!!s.open
     build.portal.visible=!!s.basement&&(fp||!top&&p.x<-22)
     hero.root.visible=!fp
@@ -83,7 +95,7 @@ export function renderer(canvas){
       trajectory(lines.image.getContext('2d'),s,g)
       lines.needsUpdate=true
     }
-    const poseKey=[g.p.x,g.p.y,g.p.a,fp,s.traffic?.x].join()
+    const poseKey=[g.p.x,g.p.y,g.p.a,fp,s.traffic?.x,s.walker?.y].join()
     gl.shadowMap.needsUpdate=poseKey!==previousPose
     previousPose=poseKey
     world.fog.density=top?.004:s.basement&&p.x>-24?.008:.016
@@ -131,5 +143,5 @@ export function renderer(canvas){
     gl.render(world,camera)
     if(g.feed)showFeed(g.rect)
   }
-  return {setup,paint}
+  return {setup,paint,exhibit:v=>modelFor(v).exhibit}
 }

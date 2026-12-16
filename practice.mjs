@@ -1,8 +1,9 @@
-import {move,check,collision,wrap,clamp} from './physics.mjs'
+import {move,check,contact,bodyAt,overlaps,nearContact,wrap,clamp} from './physics.mjs'
 export const lessonOptions={lead:2.25,marker:true,approach:10.5}
 export function fresh(s){
-  if(s.traffic)s.traffic.x=-10.5
-  return {p:s.entry??s.start,approach:!!s.entry,travel:0,v:0,t:0,gear:s.entry||s.open?1:-1,hits:0,hit:0,started:false,elapsed:0,closest:0,error:0,yaw:0,step:0,lock:0,still:0,done:false,brake:false}
+  if(s.traffic)Object.assign(s.traffic,{x:-10.5,stopped:false})
+  if(s.walker)Object.assign(s.walker,{y:s.walker.from,walking:false})
+  return {p:s.entry??s.start,approach:!!s.entry,travel:0,v:0,t:0,gear:s.entry||s.open?1:-1,hits:0,hit:0,damage:[],contacts:new Set(),started:false,elapsed:0,closest:0,error:0,yaw:0,step:0,lock:0,still:0,done:false,brake:false}
 }
 function project(s,g){
   if(s.open)return
@@ -23,16 +24,72 @@ function project(s,g){
 export function aligned(g,step){
   return step&&Math.abs(g.t-step.t)<(step.t===0?.095:.045)
 }
+// Contacts below 2 km/h and cones stop the car without panel damage.
+// A passing vehicle's velocity contributes even if the player is stationary.
+function impact(s,g,contact){
+  const {object,name:hit,fatal,soft}=contact
+  const traffic=!!object&&object===s.traffic
+  const speed=traffic&&!object.stopped&&object.x<10.5?object.speed:0
+  const relative=Math.hypot(g.v*Math.cos(g.p.a)-speed,g.v*Math.sin(g.p.a))
+  const reverse=g.gear<0
+  g.v=0;g.lock=g.gear;g.still=0
+  if(traffic)object.stopped=true
+  if(s.maxHits===undefined){
+    g.hits++
+    return {hit}
+  }
+  if(fatal)return {hit,failed:true}
+  if(soft||relative*3.6<2)return {hit,damaged:false}
+  if(g.contacts.has(object))return {hit,repeated:true}
+  g.contacts.add(object)
+  g.hits++
+  const mark=damageLocation(s,g.p,object,reverse)
+  const other=hit==='邻车'||traffic
+  g.damage.push({...mark,other:other?object:null})
+  return {hit,damaged:true,panel:mark.panel,other,failed:g.hits>s.maxHits}
+}
+// Project the obstacle onto the car's local frame to locate the scrape.
+function damageLocation(s,p,o,reverse){
+  const car=bodyAt(p,s),f=reverse?-1:1
+  const nose={x:f*car.l/2,y:0,panel:reverse?'车尾':'车头'}
+  if(!o)return nose
+  const c=Math.cos(p.a),d=Math.sin(p.a)
+  const x=(o.x-car.x)*c+(o.y-car.y)*d
+  const y=(o.y-car.y)*c-(o.x-car.x)*d
+  const a=o.a-p.a
+  const gapX=Math.abs(x)-(car.l+Math.abs(Math.cos(a))*o.l+Math.abs(Math.sin(a))*o.w)/2
+  const gapY=Math.abs(y)-(car.w+Math.abs(Math.sin(a))*o.l+Math.abs(Math.cos(a))*o.w)/2
+  if(gapX>gapY)return {x:Math.sign(x)*car.l/2,y:clamp(y,-.64,.64),panel:x>0?'车头':'车尾'}
+  return {x:clamp(x,-car.l*.35,car.l*.35),y:Math.sign(y)*car.w/2,panel:y>0?'右侧':'左侧'}
+}
+function moveHazards(s,g,dt){
+  const walker=s.walker
+  if(walker&&g.p.x>=-30&&walker.y<walker.to){
+    const y=Math.min(walker.to,walker.y+dt*walker.speed)
+    // A pedestrian waits at the edge of a stopped vehicle, never walks into it.
+    walker.walking=!overlaps(bodyAt(g.p,s,.06),{...walker,y})
+    if(walker.walking)walker.y=y
+    if(walker.y===walker.to)walker.walking=false
+  }
+  const red=s.traffic
+  if(red&&red.x<10.5){
+    const x=Math.min(10.5,red.x+dt*red.speed)
+    if(overlaps(bodyAt(g.p,s),{...red,x})){
+      if(!red.stopped)return impact(s,g,{name:'来车',object:red})
+    }else{
+      red.x=x;red.stopped=false
+    }
+  }
+}
 // Events are consumed by the controller. Only guided lessons can stop at waypoints.
 export function advance(s,g,dt,drive,assisted,slow){
   if(g.done)return
   if(!g.started&&!drive)return
   if(!g.started)g.started=true
   g.elapsed+=dt
-  if(s.traffic){
-    s.traffic.x=Math.min(10.5,-10.5+s.traffic.speed*g.elapsed)
-    if(collision(g.p,s)==='来车')return {hit:'来车'}
-  }
+  for(const o of g.contacts)if(!nearContact(g.p,s,o))g.contacts.delete(o)
+  const incident=moveHazards(s,g,dt)
+  if(incident)return incident
   if(g.v*drive<0)g.v=0
   if(!g.v&&drive){g.gear=drive;g.still=0}
   const cap=slow?.68:drive>0?(s.open?(g.p.x<-21?4.9:3.2):2.15):1.65
@@ -52,8 +109,8 @@ export function advance(s,g,dt,drive,assisted,slow){
         d=-Math.max(0,left);halt=true
       }
     }
-    const next=move(g.p,d,g.t,s.vehicle),hit=collision(next,s)
-    if(hit)return {hit}
+    const next=move(g.p,d,g.t,s.vehicle),hit=contact(next,s)
+    if(hit)return impact(s,g,hit)
     g.p=next;g.travel+=d;project(s,g)
     if(halt&&g.approach){
       g.approach=false;g.v=0;g.lock=1
