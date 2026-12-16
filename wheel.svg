@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -110 220 220">
+<defs>
+ <linearGradient id="rim" x1="0" x2=".4" y2="1"><stop stop-color="#61666c"/><stop offset=".39" stop-color="#393c42"/><stop offset=".67" stop-color="#23252a"/><stop offset="1" stop-color="#15171b"/></linearGradient>
+ <linearGradient id="steel" x2=".2" y2=".95"><stop stop-color="#e2e6e6"/><stop offset=".3" stop-color="#7e838a"/><stop offset=".7" stop-color="#45484d"/><stop offset="1" stop-color="#a6a9ac"/></linearGradient>
+ <radialGradient id="leather" cx=".4" cy="0" r="1"><stop stop-color="#484c52"/><stop offset="1" stop-color="#212328"/></radialGradient>
+ <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/></filter>
+ <clipPath id="clip"><path clip-rule="evenodd" d="M-104 0a104 104 0 1 0 208 0a104 104 0 1 0-208 0M-80 0a80 80 0 1 0 160 0a80 80 0 1 0-160 0"/></clipPath>
+ <g id="arm"><path d="M24 -25Q65 -22 85 -31L90 28Q65 5 29 21Z" fill="url(#rim)" stroke="#0d0f12" stroke-width="3"/><path d="M31 20L37 8Q69 1 84 16L82 24Q64 10 31 26" fill="url(#steel)"/><path d="M41 -15L70 -17L67 2L43 3Z" fill="#191b20"/><path d="M48 -10L63 -11M48 -5L63 -6" stroke="#53565c" stroke-width="2"/></g>
+</defs>
+<circle r="93" fill="none" stroke="#0f1013" stroke-width="30"/>
+<use href="#arm"/><use href="#arm" transform="scale(-1,1)"/>
+<path d="M-26 24Q-8 60 -19 90H19Q8 60 26 24Z" fill="#101113" stroke="url(#steel)" stroke-width="7"/>
+<circle r="92" fill="none" stroke="url(#rim)" stroke-width="24"/>
+<circle r="92" stroke="#08090a" opacity=".57" stroke-width="1.5" fill="none"/>
+<circle r="102" stroke="#fff" opacity=".14" stroke-width="1.5" fill="none"/>
+<circle r="82" stroke="#a8a9ad" opacity=".45" stroke-width="1.5" stroke-dasharray="3 3" fill="none"/>
+<g clip-path="url(#clip)"><rect x="-110" y="-110" width="220" height="220" filter="url(#grain)" opacity=".12"/><path d="M-7 -108L-5 -79H5L7 -108" fill="#ffda4b"/></g>
+<path d="M-44 -15Q-44 -40 0 -40T44 -15Q44 14 21 33Q0 51 -21 33Q-44 14 -44 -15" fill="url(#leather)" stroke="#111318" stroke-width="3"/>
+<path d="M-40 -17C-37 -44 37 -44 40 -17" stroke="#62666a" fill="none" stroke-width="2"/>
+<path d="M-9 9L-3 -11H9C20 -11 16 4 6 4H1L2.5 -1H7Q12 -6 8 -6H2L-3 9ZM-12 -5H-7L-8 -2H-13ZM-15 0H-9L-10 3H-16Z" fill="#e2e4e6"/>
+</svg>

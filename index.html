@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#121417">
+<title>泊车练习场 · Parking Lab</title>
+<meta name="description" content="选一辆车，跟着实时后视镜练习倒车入库、侧方停车和斜列停车。12 款车型、三种视角和 12 关计时挑战。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect width='40' height='40' rx='10' fill='%23ffda47'/><text x='9' y='31' font-size='31' font-family='Arial' font-weight='900'>P</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><div class="mark"><svg viewBox="0 0 40 40"><path d="M8 30 14 9h12c12 0 10 16-2 16h-6l1.4-5h5c4 0 5-6 1-6h-6L14.5 30Z" fill="currentColor"/><path d="M6 16h5l-.85 3h-5zm-3 5h6.6l-.85 3H2.2Z" fill="currentColor"/></svg></div><div>泊车练习场<small>PARKING LAB</small></div></div>
+  <nav aria-label="游戏模式">
+    <button id="teach" aria-pressed="true" data-ic="lesson">教学模式</button>
+    <button id="free" aria-pressed="false" data-ic="driver">自由练习</button>
+    <button id="challenge" aria-pressed="false" data-ic="trophy">关卡挑战</button>
+  </nav>
+  <div class="utilities">
+    <a id="hubBack" href="../" title="返回桌游小馆" aria-label="返回桌游小馆" data-play-hub-back hidden>
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>小馆</span>
+    </a>
+    <button id="sound" class="icon" aria-label="音效" title="音效" data-ic="mute"></button>
+    <button id="full" class="icon" aria-label="全屏" title="全屏" data-ic="expand"></button>
+    <button id="help" data-ic="help" aria-label="操作说明"><span>操作说明</span></button>
+  </div>
+</header>
+<main>
+  <section id="field" aria-label="停车训练场">
+    <canvas id="lot">3D 停车练习场</canvas>
+    <div class="hud">
+      <div class="stats glass"><span data-ic="clock" id="timer"><b>00:00</b></span><i></i><span data-ic="cone">碰撞 <b id="hits">0</b></span></div>
+      <div class="actions">
+        <button id="changeCar" class="glass" data-ic="chase" title="选择车型（G）" aria-haspopup="dialog"><span id="carLabel"></span>换车</button>
+        <button id="boardBtn" class="glass" data-ic="podium" hidden title="本关排行榜"><span>排行榜</span></button>
+        <button id="undo" data-ic="undo" class="glass" title="撤回上一次移动 (Z)" aria-label="撤回"><span>撤回</span></button>
+        <button id="reset" data-ic="reset" class="glass" title="重新开始 (R)" aria-label="重来"><span>重来</span></button>
+      </div>
+    </div>
+    <div id="monitor" hidden>
+      <div class="feedTabs">
+        <button data-feed="left" title="左后视镜 (Q)">左镜</button>
+        <button data-feed="right" title="右后视镜 (E)">右镜</button>
+        <button data-feed="rear" title="倒车影像 (M)">倒车影像</button>
+        <button id="hideFeed" aria-label="收起影像" title="收起影像">×</button>
+      </div>
+      <button id="feedImage" aria-label="放大或缩小实时影像" title="点击放大或缩小"></button>
+    </div>
+    <button class="glass" id="openFeed" data-ic="rear" hidden>看镜</button>
+    <div class="glass" id="mapPanel" hidden>
+      <canvas id="radar" width="356" height="266" aria-label="停车场平面图"></canvas>
+      <div id="destination"></div>
+    </div>
+    <div class="settings glass">
+      <button data-ic="guide" aria-pressed="false" id="guide">辅助线<i></i></button>
+      <span id="split"></span>
+      <button data-ic="steps" aria-pressed="true" id="assist">分步停车<i></i></button>
+      <button data-ic="slow" aria-pressed="false" id="slow" title="切换慢行（Shift）" hidden>慢行<i></i></button>
+    </div>
+    <div class="cameras glass" aria-label="视角">
+      <button id="homeCam" title="恢复默认视角（V）" data-ic="focus" aria-label="恢复默认视角"></button>
+      <button data-view="0" data-ic="top" title="俯视（1）">俯视</button>
+      <button data-view="1" data-ic="driver" title="第一视角（2）">第一视角</button>
+      <button data-view="2" data-ic="chase" title="第三人称（3）" aria-pressed="true">第三人称</button>
+    </div>
+    <div class="glass" id="glance" hidden>
+      <button id="leftMirror" title="左后视镜（Q）">左镜</button>
+      <button id="look" data-ic="rear" title="切换向后看（B）">向后看</button>
+      <button id="rightMirror" title="右后视镜（E）">右镜</button>
+    </div>
+    <div id="traffic" class="glass" data-ic="alert" hidden>后方来车 · 注意让行</div>
+    <div id="alignment" class="glass" hidden></div>
+    <div id="toast" role="status"></div>
+  </section>
+  <aside>
+    <section class="coach panel">
+      <div id="scenarios" aria-label="练习场景">
+        <button data-ic="bay" aria-pressed="true">倒车入库</button>
+        <button data-ic="parallel" aria-pressed="false">侧方停车</button>
+        <button data-ic="angle" aria-pressed="false">斜列停车</button>
+      </div>
+      <div class="row" id="levelBar" hidden>
+        <button id="pick" data-ic="grid">选择关卡</button>
+        <button id="best" data-ic="trophy">暂无纪录</button>
+      </div>
+      <div class="row" id="teaching">
+        <div class="progress"><div><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small id="stage">1 / 7</small></div>
+        <button id="explain" title="查看本场景的转向图解">图解</button>
+        <button id="demo" data-ic="play">看演示</button>
+      </div>
+      <div id="copy" aria-live="polite"><h1 id="instruction"></h1><p id="detail"></p></div>
+      <div class="row" id="freeTools" hidden><button id="shuffle" aria-label="换个起点" data-ic="shuffle">换个起点</button><button id="custom" aria-label="练习设置" data-ic="options">练习设置</button></div>
+    </section>
+    <section class="console panel">
+      <div class="row meter">
+        <div><strong id="speed">0.0</strong> km/h</div>
+        <div class="gear"><b id="gear">R</b><span id="gearName">倒挡</span></div>
+      </div>
+      <div class="steer">
+        <button class="key side" id="left" aria-label="向左转向" data-ic="left"><span>A</span></button>
+        <div class="driver">
+          <button id="wheel" aria-label="拖动方向盘，点击回正" title="拖动转向，点击回正"><img src="wheel.svg" draggable="false" alt=""></button>
+          <div class="wheelInfo"><span id="degrees">前轮 0°</span><button id="center" title="车轮回正 (C)" data-ic="return">回正 C</button></div>
+        </div>
+        <button class="key side" id="right" aria-label="向右转向" data-ic="right"><span>D</span></button>
+      </div>
+      <div class="pedals">
+        <button class="key" id="up" data-ic="up">前进<kbd>W</kbd></button>
+        <button class="key" id="down" data-ic="down">倒车<kbd>S</kbd></button>
+        <button class="key" id="brake" data-ic="brake">刹车<kbd>空格</kbd></button>
+      </div>
+    </section>
+  </aside>
+</main>
+<dialog id="manual">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <h1>操作说明</h1>
+  <p>教学和定点挑战请停进 08 号位，开放路线按任务寻找车位。车身完全在线内、车头朝向正确、角度偏差不超过 6°，停稳即可过关。</p>
+  <dl>
+    <dt><kbd>G</kbd> 或点击「换车」</dt><dd>选择车型，确认后重新开始当前练习或关卡</dd>
+    <dt><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></dt><dd>俯视、第一视角、第三人称</dd>
+    <dt>拖动画面 / <kbd>V</kbd></dt><dd>环顾四周 / 恢复默认视角</dd>
+    <dt><kbd>Q</kbd> / <kbd>E</kbd></dt><dd>看左镜、右镜，驾驶座内可转头看镜</dd>
+    <dt><kbd>M</kbd></dt><dd>打开或收起实时倒车影像</dd>
+    <dt><kbd>B</kbd> 或点击「向后看」</dt><dd>第一视角下切换前后视野</dd>
+    <dt><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dt><dd>回转经过中点会稍停，继续按住可反打</dd>
+    <dt><kbd>↑</kbd><kbd>↓</kbd> 或 <kbd>W</kbd><kbd>S</kbd></dt><dd>按住前进或倒车，松开减速</dd>
+    <dt><kbd>C</kbd> 或点击方向盘</dt><dd>前轮回正，也能拖动转向</dd>
+    <dt><kbd>空格</kbd></dt><dd>立即刹车</dd>
+    <dt><kbd>Shift</kbd></dt><dd>自由练习和挑战中切换慢行</dd>
+    <dt><kbd>Z</kbd> / <kbd>R</kbd></dt><dd>撤回移动 / 重来</dd>
+  </dl>
+  <p><b>驾驶座</b>　车内后视镜和中控屏实时显示车后画面，左右方向与后视镜一致。第三人称可用滚轮缩放。</p>
+  <p><b>辅助线</b>　绿色虚线是参考路线，转向或开动后，黄色细线预测车尾或车头两角的轨迹。上方显示车身与车位的夹角，对齐后会显示横向偏差。</p>
+  <p><b>关卡挑战</b>　从首次前进或倒车计时，停稳后结束。碰撞即失败，禁用辅助线、撤回和分步停车。每种车型单独计时排名，记录保存在当前浏览器。</p>
+  <p><b>教学模式</b>　先前进，右镜中蓝桶到中央附近时停车。直退至橙桶到相同位置再转向。点击小窗画面可放大，标签可切换镜头。</p>
+  <p><b>分步停车</b>　车辆会在起倒点、转向点和终点自动停下。松开行驶键，调整方向后再按下。关闭后可自行控制停车时机。</p>
+  <small>本游戏采用简化的低速车辆模型，仅供理解转向与空间关系。</small>
+  <button class="primary close">知道了</button>
+</dialog>
+<dialog id="result">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <div class="medal" data-ic="trophy"></div>
+  <h1 id="outcome">入库成功</h1>
+  <div class="points"><strong id="score"></strong><span id="unit"> 分</span></div>
+  <p id="metrics"></p>
+  <small id="reason"></small>
+  <button id="seeRank" data-ic="podium" hidden>查看本关排行榜</button>
+  <div class="row"><button class="key" id="again">再练一次</button><button class="primary" id="next">下一项</button></div>
+</dialog>
+<dialog id="diagrams">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <h1 id="diagramTitle"></h1>
+  <div id="illustrations"></div>
+  <small>图中锥桶和角度仅适用于本练习场的起点与车型。换车或换起点后，转向位置会随之改变。</small>
+  <button class="primary close">继续练习</button>
+</dialog>
+<dialog id="levels">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <h1>关卡挑战</h1>
+  <div class="raceModel"><button id="chooseFromLevels" data-ic="chase"><span id="levelVehicle"></span> · 换车</button><span>按车型独立排名</span></div>
+  <div class="row profile"><label>车手名 <input id="nickname" maxlength="12" autocomplete="off" placeholder="本地车手"></label><span id="cleared"></span></div>
+  <h2>开放路线 <small>从入口或公路出发</small></h2>
+  <div id="routeGrid"></div>
+  <h2>定点挑战 <small>停进 08 号位</small></h2>
+  <div id="levelGrid"></div>
+  <small>可任选关卡。点击关卡内的奖杯查看本机最快的 10 次成绩。</small>
+</dialog>
+<dialog id="ranking">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <h1>本机排行榜</h1>
+  <div class="row rankNav"><button id="prevRank" data-ic="left" aria-label="上一关"></button><b id="rankTitle"></b><button id="nextRank" data-ic="right" aria-label="下一关"></button></div>
+  <div id="rankList"></div>
+  <small id="scope"></small>
+  <button class="primary" id="playRank">挑战本关</button>
+</dialog>
+<dialog id="config">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <h1>练习设置</h1>
+  <p id="configNote">自行选择车宽和车位大小，反复练习同一种停法。</p>
+  <label id="sizeControl">车身宽度<select id="carSize"><option value="1.86">标准车 · 1.86 米</option><option value="2.08">宽车 · 2.08 米</option></select></label>
+  <label>车位宽度<select id="spaceSize"><option value="3.04">标准 · 3.04 米</option><option value="2.7">紧凑 · 2.70 米</option><option value="2.45">窄位 · 2.45 米</option></select></label>
+  <label>邻车位置<select id="parking"><option value="normal">正常停放</option><option value="clear">两侧留空</option><option value="skew">邻车歪停</option></select></label>
+  <button class="primary" id="applyFree">开始练习</button>
+</dialog>
+<dialog id="garage" aria-labelledby="garageTitle">
+  <button class="close icon" data-ic="close" aria-label="关闭"></button>
+  <h1 id="garageTitle">选择车型</h1>
+  <div id="categories" aria-label="筛选车型">
+    <button data-filter="all" aria-pressed="true">全部</button>
+    <button data-filter="car">轿车 / 两厢</button>
+    <button data-filter="utility">SUV / MPV</button>
+    <button data-filter="sport">跑车</button>
+  </div>
+  <div id="fleet"></div>
+  <div class="garageFooter">
+    <div aria-live="polite"><strong id="selectionName"></strong><p class="measurements"><span id="dimensions"></span><span id="axle"></span></p><small>参考公开尺寸制作的简化模型，换车后重新开始本局。</small></div>
+    <button class="primary" id="driveCar">使用这辆车</button>
+  </div>
+</dialog>
+<script type="module" src="app.mjs"></script>
+</body></html>
